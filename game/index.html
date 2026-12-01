@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>Sunpetal Garden — a season-long gardening game</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #fff8e7;
+    font-family: "Trebuchet MS", "Segoe UI", system-ui, sans-serif; color: #3a2a18; }
+  #app { display: flex; flex-direction: column; height: 100vh; }
+  header { display: flex; align-items: center; gap: 8px; padding: 6px 10px;
+    background: #ffdf9e; border-bottom: 3px solid #d9b380; }
+  header h1 { font-size: 19px; margin: 0; white-space: nowrap; }
+  header h1 span { color: #e8873a; }
+  #day-label { font-weight: bold; white-space: nowrap; font-size: 14px; }
+  #calendar { display: flex; gap: 1px; flex: 1; justify-content: center; }
+  .cal-day { width: 17px; height: 17px; line-height: 17px; text-align: center;
+    font-size: 10px; border-radius: 50%; background: #efe3c8; color: #7a5c38; }
+  .cal-spring { background: #c8e6a0; }
+  .cal-summer { background: #ffe08a; }
+  .cal-autumn { background: #f0b27a; }
+  .cal-past { opacity: 0.45; }
+  .cal-today { outline: 2px solid #e8873a; font-weight: bold; color: #3a2a18; }
+  #coins { font-weight: bold; white-space: nowrap; font-size: 14px; }
+  #sleep-btn { background: #4a6fa5; color: #fff; border: none; border-radius: 8px;
+    padding: 7px 10px; font-size: 14px; font-weight: bold; cursor: pointer; white-space: nowrap; }
+  #sleep-btn:hover { background: #3a5a8a; }
+  #main { display: flex; flex: 1; min-height: 0; }
+  #sidebar { width: 218px; padding: 10px; background: #fff8e7; border-right: 3px solid #d9b380;
+    overflow-y: auto; }
+  #sidebar h2 { font-size: 15px; margin: 8px 0 4px; }
+  .inv-row { display: flex; justify-content: space-between; align-items: center;
+    gap: 6px; padding: 3px 0; font-size: 14px; }
+  .inv-row button { background: #e8873a; color: #fff; border: none; border-radius: 6px;
+    padding: 2px 8px; cursor: pointer; font-size: 12px; }
+  .muted { color: #7a5c38; font-size: 12px; }
+  #sell-btn { width: 100%; margin-top: 6px; background: #2e7d32; color: #fff; border: none;
+    border-radius: 8px; padding: 8px; font-size: 14px; font-weight: bold; cursor: pointer; }
+  #stats { font-size: 12px; color: #7a5c38; margin-top: 10px; }
+  #help { font-size: 12px; color: #7a5c38; margin-top: 10px; line-height: 1.5; }
+  #stage { flex: 1; position: relative; min-width: 0; }
+  #game { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  #toolbar { display: flex; gap: 8px; align-items: center; padding: 8px 12px;
+    background: #ffdf9e; border-top: 3px solid #d9b380; flex-wrap: wrap; }
+  #toolbar button { background: #fff8e7; border: 2px solid #d9b380; border-radius: 8px;
+    padding: 7px 12px; font-size: 14px; cursor: pointer; }
+  #toolbar button.active { background: #e8873a; color: #fff; border-color: #c96a1e; font-weight: bold; }
+  .seed-chip b { color: #2e7d32; }
+  #toast { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%);
+    background: #2e4d1f; color: #fff; padding: 8px 16px; border-radius: 20px;
+    font-size: 14px; opacity: 0; transition: opacity 0.3s; pointer-events: none;
+    white-space: nowrap; z-index: 5; }
+  #summary-panel { display: none; position: absolute; left: 50%; top: 50%;
+    transform: translate(-50%, -50%); background: #fff8e7; border: 3px solid #d9b380;
+    border-radius: 14px; padding: 24px 32px; text-align: center; z-index: 6;
+    box-shadow: 0 8px 30px rgba(0,0,0,0.3); }
+  #summary-panel h2 { margin: 0 0 10px; color: #e8873a; }
+  #summary-panel p { margin: 4px 0; font-size: 15px; }
+  #status { position: absolute; width: 1px; height: 1px; overflow: hidden;
+    clip-path: inset(50%); white-space: nowrap; }
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <h1>🌻 <span>Sunpetal</span> Garden</h1>
+    <span id="day-label">Day 1 / 30 — Spring</span>
+    <div id="calendar" aria-label="Season calendar"></div>
+    <span id="coins">24 ☀ suncoins</span>
+    <button id="sleep-btn" title="End the day (Space)">🌙 Sleep</button>
+  </header>
+  <div id="main">
+    <aside id="sidebar">
+      <h2>🌱 Seed pouch</h2>
+      <div id="seed-list"></div>
+      <h2>🧺 Harvest basket</h2>
+      <div id="harvest-list"></div>
+      <button id="sell-btn">Sell harvest ☀</button>
+      <p id="stats"></p>
+      <p id="help">Pick a seed (1–5), click a bed to plant.
+        Water with the can (W), harvest ripe crops (H).
+        Tired soil? Compost (C) costs 4 ☀ and restores fertility.
+        Crops grow faster in their best season — check the calendar!
+        Sleep (Space) to end the day.</p>
+    </aside>
+    <div id="stage">
+      <canvas id="game" width="1280" height="720"
+        aria-label="Sunpetal Garden: a 4 by 3 grid of soil beds with crops growing"></canvas>
+      <div id="toast" role="status"></div>
+      <div id="summary-panel">
+        <h2>🌻 Season Complete! 🌻</h2>
+        <p>Planted: <b id="sum-planted">0</b> seeds</p>
+        <p>Watered: <b id="sum-watered">0</b> times</p>
+        <p>Harvested: <b id="sum-harvested">0</b> crops</p>
+        <p>Earned from sales: <b id="sum-earned">0 ☀</b></p>
+        <p>Final purse: <b id="sum-coins">0 ☀</b></p>
+        <p class="muted">Thanks for tending Sunpetal Garden!</p>
+      </div>
+    </div>
+  </div>
+  <div id="toolbar">
+    <button id="tool-water" class="active" title="Watering can (W)">💧 Watering can</button>
+    <button id="tool-plant" title="Plant seeds (P)">🌱 Plant</button>
+    <button id="tool-harvest" title="Harvest ripe crops (H)">🧺 Harvest</button>
+    <button id="tool-compost" title="Compost a bed: 4 ☀, +35 fertility (C)">🌿 Compost · 4☀</button>
+    <span class="muted">Seeds:</span>
+    <button class="seed-chip" id="seed-carrot">🥕 Carrot <b>×3</b></button>
+    <button class="seed-chip" id="seed-sunpetal">🌻 Sunpetal <b>×2</b></button>
+    <button class="seed-chip" id="seed-tomato">🍅 Tomato <b>×1</b></button>
+    <button class="seed-chip" id="seed-moonberry">🫐 Moonberry <b>×0</b></button>
+    <button class="seed-chip" id="seed-pumpkin">🎃 Pumpkin <b>×0</b></button>
+  </div>
+</div>
+<p id="status" role="status" aria-live="polite"></p>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
